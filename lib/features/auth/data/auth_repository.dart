@@ -1,9 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
-import '../../../core/models/auth_result.dart';
+import '../../../core/push.dart';
 import 'models/me_model.dart';
-import '../../../core/models/tenant_user.dart';
 import '../../../core/storage/token_storage.dart';
 
 class AuthRepository {
@@ -11,71 +10,64 @@ class AuthRepository {
 
   AuthRepository(ApiClient client) : _dio = client.dio;
 
-  // ─── Login ───────────────────────────────────────────────────────────────
-  Future<AuthResult> login({
-    required String email,
-    required String password,
+  // ─── SMS code sign-in ────────────────────────────────────────────────────
+  Options _public(String tenantSlug) => Options(
+    headers: {'X-Tenant-Slug': tenantSlug},
+    extra: {'publicRequest': true},
+  );
+
+  /// Sends the code. A resend passes [challengeId] and needs no human check.
+  Future<({String id, int revision, int resendIn})> requestCode({
+    required String phone,
     required String tenantSlug,
-  }) async {
-    try {
-      final response = await _dio.post(
-        '/api/tenant/auth/login',
-        data: {'email': email, 'password': password},
-        options: Options(
-          headers: {'X-Tenant-Slug': tenantSlug},
-        ),
-      );
-
-      final data = response.data['data'] as Map<String, dynamic>;
-      final accessToken = data['access_token'] as String;
-      final user = TenantUser.fromJson(
-        data['user'] as Map<String, dynamic>,
-      );
-
-      await TokenStorage.saveSession(
-        accessToken: accessToken,
-        tenantSlug: tenantSlug,
-      );
-
-      return AuthResult.success(user: user);
-    } on DioException catch (e) {
-      return AuthResult.failure(
-        message: e.response?.data?['error']?['message'] ?? 'Login failed',
-        statusCode: e.response?.statusCode,
-      );
-    } catch (_) {
-      return AuthResult.failure(message: 'Login failed');
-    }
-  }
-
-  // ─── Google Sign-In ──────────────────────────────────────────────────────
-  Future<String> loginWithGoogle({
-    required String idToken,
-    required String tenantSlug,
+    String? challengeId,
+    String? captchaToken,
   }) async {
     final response = await _dio.post(
-      '/api/mobile/auth/google',
-      data: {'id_token': idToken},
-      options: Options(
-        headers: {'X-Tenant-Slug': tenantSlug},
-      ),
+      '/api/tenant/auth/login-otp/request',
+      data: {
+        'phone': phone,
+        if (challengeId != null) 'challenge_id': challengeId,
+        if (captchaToken != null) 'captcha_token': captchaToken,
+      },
+      options: _public(tenantSlug),
     );
-
-    final data = response.data['data'] as Map<String, dynamic>;
-    final accessToken = data['access_token'] as String;
-    final user = data['user'] as Map<String, dynamic>;
-    final role = user['role'] as String;
-
-    await TokenStorage.saveSession(
-      accessToken: accessToken,
-      tenantSlug: tenantSlug,
+    final data = response.data['data'] as Map;
+    return (
+      id: data['challenge_id'] as String,
+      revision: (data['revision'] as num).toInt(),
+      resendIn: (data['retry_after_seconds'] as num?)?.toInt() ?? 30,
     );
+  }
 
-    return role;
+  /// False when the number is new to the academy: it has no account to sign into.
+  Future<bool> verifyCode({
+    required String phone,
+    required String tenantSlug,
+    required String challengeId,
+    required int revision,
+    required String code,
+  }) async {
+    final response = await _dio.post(
+      '/api/tenant/auth/login-otp/verify',
+      data: {
+        'phone': phone,
+        'challenge_id': challengeId,
+        'revision': revision,
+        'code': code,
+      },
+      options: _public(tenantSlug),
+    );
+    final token = (response.data['data'] as Map)['access_token'] as String?;
+    if (token == null) return false;
+    await TokenStorage.saveSession(accessToken: token, tenantSlug: tenantSlug);
+    return true;
   }
 
   // ─── Logout ──────────────────────────────────────────────────────────────
   Future<void> logout() async {
+    // While still signed in, so the server accepts it.
+    await Push.unregister(_dio);
     try {
       await _dio.post('/api/tenant/auth/logout');
     } catch (_) {
@@ -87,6 +79,7 @@ class AuthRepository {
 
   // Mobile More-page logout — clears local session regardless of network result.
   Future<void> mobileLogout() async {
+    await Push.unregister(_dio);
     try {
       await _dio.post('/api/mobile/auth/logout');
     } catch (_) {
@@ -95,6 +88,13 @@ class AuthRepository {
       await TokenStorage.clearSession();
     }
   }
+
+  /// Emails a reset link. The server answers the same whether or not the account exists.
+  Future<void> forgotPassword({required String email, required String tenantSlug}) => _dio.post(
+    '/api/tenant/auth/forgot-password',
+    data: {'email': email},
+    options: Options(headers: {'X-Tenant-Slug': tenantSlug}, extra: {'publicRequest': true}),
+  );
 
   Future<void> updatePassword({
     required String currentPassword,
@@ -115,9 +115,27 @@ class AuthRepository {
   Future<MeModel?> getCurrentUser() async {
     try {
       final response = await _dio.get('/api/mobile/auth/me');
-      return MeModel.fromJson(
+      final me = MeModel.fromJson(
         response.data['data'] as Map<String, dynamic>,
       );
+      try {
+        await TokenStorage.saveIdentity(me.toJson());
+      } catch (_) {
+        /* Online sign-in still works if local caching is unavailable. */
+      }
+      return me;
+    } on DioException catch (e) {
+      if (e.response == null &&
+          {
+            DioExceptionType.connectionError,
+            DioExceptionType.connectionTimeout,
+            DioExceptionType.receiveTimeout,
+            DioExceptionType.sendTimeout,
+          }.contains(e.type)) {
+        final cached = await TokenStorage.offlineIdentity();
+        if (cached != null) return MeModel.fromJson(cached);
+      }
+      return null;
     } catch (_) {
       return null;
     }
@@ -137,8 +155,7 @@ class AuthRepository {
   /// on the old (now-blacklisted) token. AuthInterceptor owns 401 handling.
   Future<void> refreshToken() async {
     final response = await _dio.post('/api/tenant/auth/refresh');
-    final newToken =
-        response.data['data']['access_token'] as String?;
+    final newToken = response.data['data']['access_token'] as String?;
     if (newToken != null) {
       await TokenStorage.updateToken(newToken);
     }

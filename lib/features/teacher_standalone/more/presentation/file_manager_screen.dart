@@ -45,7 +45,7 @@ class FileManagerScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('File Manager', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
+        title: const Text('Files', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 16)),
         centerTitle: false,
         backgroundColor: Colors.white,
         foregroundColor: const Color(0xFF111827),
@@ -57,7 +57,7 @@ class FileManagerScreen extends ConsumerWidget {
         onPressed: () => _showUploadPicker(context),
         icon: const Icon(Icons.upload_rounded),
         label: const Text('Upload'),
-        backgroundColor: const Color(0xFF1D4ED8),
+        backgroundColor: const Color(0xFF6154D9),
         foregroundColor: Colors.white,
       ),
       body: Column(
@@ -139,7 +139,7 @@ class _UploadProgressBanner extends ConsumerWidget {
     if (state is UploadActive) {
       final pct = (state.progress * 100).toStringAsFixed(0);
       return Container(
-        color: const Color(0xFFEFF6FF),
+        color: const Color(0xFFF1EFFB),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         child: Row(
           children: [
@@ -148,13 +148,13 @@ class _UploadProgressBanner extends ConsumerWidget {
               child: CircularProgressIndicator(
                 value: state.progress,
                 strokeWidth: 2,
-                color: const Color(0xFF1D4ED8),
+                color: const Color(0xFF6154D9),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text('Uploading… $pct%',
-                  style: const TextStyle(fontSize: 13, color: Color(0xFF1D4ED8))),
+                  style: const TextStyle(fontSize: 13, color: Color(0xFF6154D9))),
             ),
             TextButton(
               onPressed: () => ref.read(uploadProvider.notifier).cancel(),
@@ -358,7 +358,7 @@ class _FileThumbnail extends StatelessWidget {
     }
 
     final (icon, color) = switch (file.fileType) {
-      ManagedFileType.image    => (Icons.image_outlined, const Color(0xFF1D4ED8)),
+      ManagedFileType.image    => (Icons.image_outlined, const Color(0xFF6154D9)),
       ManagedFileType.document => (Icons.picture_as_pdf_outlined, const Color(0xFFDC2626)),
       ManagedFileType.unknown  => (Icons.insert_drive_file_outlined, Colors.grey),
     };

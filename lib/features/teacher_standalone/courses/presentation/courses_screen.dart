@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:url_launcher/url_launcher.dart';
-import '../../../../core/storage/token_storage.dart';
+import '../../../workspace/presentation/product_editor_screen.dart';
+import '../../../workspace/presentation/product_settings_screen.dart';
+import '../../../workspace/data/workspace_repository.dart';
+import '../../../auth/presentation/me_providers.dart';
+
 import 'package:edveo/features/courses/data/models/course_model.dart';
 import 'package:edveo/features/courses/data/repositories/courses_repository.dart';
 import 'widgets/course_card.dart';
@@ -40,11 +43,24 @@ class _StandaloneTeacherCoursesScreenState
 
   Future<void> _load() async {
     try {
-      setState(() { _loading = true; _error = null; });
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
       final data = await ref.read(coursesRepositoryProvider).fetchCourses();
-      if (mounted) setState(() { _data = data; _loading = false; });
+      if (mounted) {
+        setState(() {
+          _data = data;
+          _loading = false;
+        });
+      }
     } catch (e) {
-      if (mounted) setState(() { _loading = false; _error = e.toString(); });
+      if (mounted) {
+        setState(() {
+          _loading = false;
+          _error = e.toString();
+        });
+      }
     }
   }
 
@@ -52,7 +68,8 @@ class _StandaloneTeacherCoursesScreenState
     if (_data == null) return [];
     return _data!.courses.where((c) {
       final matchesFilter = _activeFilter == null || c.status == _activeFilter;
-      final matchesSearch = _searchQuery.isEmpty ||
+      final matchesSearch =
+          _searchQuery.isEmpty ||
           c.title.toLowerCase().contains(_searchQuery.toLowerCase());
       return matchesFilter && matchesSearch;
     }).toList();
@@ -65,33 +82,32 @@ class _StandaloneTeacherCoursesScreenState
   }
 
   Future<void> _openNewCourse() async {
-    final slug = await TokenStorage.getTenantSlug();
-    if (slug == null) return;
-    await launchUrl(
-      Uri.parse('https://$slug.edveo.co/courses/new'),
-      mode: LaunchMode.externalApplication,
-    );
+    await Navigator.of(
+      context,
+    ).push(MaterialPageRoute(builder: (_) => const ProductEditorScreen()));
+    if (mounted) {
+      _load();
+      ref.invalidate(creatorCoursesProvider);
+    }
   }
 
   Future<void> _openEditCourse(String courseSlug) async {
-    final slug = await TokenStorage.getTenantSlug();
-    if (slug == null) return;
-    await launchUrl(
-      Uri.parse('https://$slug.edveo.co/courses/$courseSlug/edit'),
-      mode: LaunchMode.externalApplication,
+    final course = _data?.courses
+        .where((c) => c.slug == courseSlug)
+        .firstOrNull;
+    if (course == null) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => ProductSettingsScreen(courseId: course.id),
+      ),
     );
-  }
-
-  void _showStub(String feature) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('$feature — coming soon')),
-    );
+    if (mounted) _load();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: const Color(0xFFF7F7FA),
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -104,8 +120,8 @@ class _StandaloneTeacherCoursesScreenState
                 counts: {
                   null: _count(null),
                   CourseStatus.published: _count(CourseStatus.published),
-                  CourseStatus.draft:     _count(CourseStatus.draft),
-                  CourseStatus.archived:  _count(CourseStatus.archived),
+                  CourseStatus.draft: _count(CourseStatus.draft),
+                  CourseStatus.archived: _count(CourseStatus.archived),
                 },
                 onFilterChanged: (f) => setState(() => _activeFilter = f),
               ),
@@ -149,11 +165,17 @@ class _StandaloneTeacherCoursesScreenState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('My Courses', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+                  const Text(
+                    'Courses',
+                    style: TextStyle(fontSize: 28, fontWeight: FontWeight.w700),
+                  ),
                   if (_data != null)
                     Text(
-                      '${_data!.totalCourses} courses · ${_data!.totalStudents} students',
-                      style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+                      '${_data!.totalCourses} courses · ${_data!.totalStudents} learners',
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: Colors.grey.shade600,
+                      ),
                     ),
                 ],
               ),
@@ -163,15 +185,26 @@ class _StandaloneTeacherCoursesScreenState
               onPressed: () => setState(() => _searchOpen = true),
             ),
             const SizedBox(width: 4),
-            ElevatedButton.icon(
-              onPressed: _openNewCourse,
+            FilledButton.icon(
+              onPressed:
+                  ref
+                          .watch(currentMeProvider)
+                          ?.hasCapability('course.create') ==
+                      true
+                  ? _openNewCourse
+                  : null,
               icon: const Icon(Icons.add, size: 18),
               label: const Text('New'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF1A56DB),
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF6154D9),
                 foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
             ),
           ],
@@ -209,8 +242,8 @@ class _StandaloneTeacherCoursesScreenState
               _searchQuery.isNotEmpty
                   ? 'No courses match your search'
                   : _activeFilter == null
-                      ? 'You have not created any courses yet'
-                      : 'No ${_activeFilter!.name} courses',
+                  ? 'Your first course starts here'
+                  : 'No ${_activeFilter!.name} courses',
               style: TextStyle(color: Colors.grey.shade600),
             ),
           ],
@@ -221,16 +254,16 @@ class _StandaloneTeacherCoursesScreenState
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: 24, top: 4),
         itemCount: courses.length,
         itemBuilder: (_, i) => CourseCard(
           course: courses[i],
-          onManage:           () => context.push(
-                '/standalone/courses/${courses[i].id}/manage',
-                extra: {'title': courses[i].title},
-              ),
-          onAnalytics:        () => _showStub('Course analytics'),
-          onContinueEditing:  () => _openEditCourse(courses[i].slug),
+          onManage: () => context.push(
+            '/standalone/courses/${courses[i].id}/manage',
+            extra: {'title': courses[i].title},
+          ),
+          onContinueEditing: () => _openEditCourse(courses[i].slug),
         ),
       ),
     );

@@ -1,4 +1,6 @@
 import 'package:edveo/features/quizzes/data/models/quiz_analytics_model.dart';
+import 'package:edveo/features/teacher_standalone/more/quizzes/marking/marking_data.dart';
+import 'package:edveo/features/teacher_standalone/more/quizzes/marking/marking_screen.dart';
 import 'package:edveo/features/teacher_standalone/more/quizzes/presentation/quiz_analytics_provider.dart';
 import 'package:edveo/features/teacher_standalone/more/quizzes/presentation/widgets/quiz_status_badge.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -60,11 +62,52 @@ class _QuizAnalyticsScreenState extends ConsumerState<QuizAnalyticsScreen>
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Results',
+            icon: const Icon(Icons.format_list_numbered_rounded),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute<void>(
+                  builder: (_) => ResultsScreen(
+                    quizId: widget.quizId,
+                    title: widget.quizTitle,
+                    totalMark: switch (analyticsAsync.valueOrNull?.quiz.totalMark) {
+                      final t? when (double.tryParse(t) ?? 0) > 0 => t,
+                      _ => null,
+                    },
+                  ),
+                ))
+                .then((_) => ref
+                  ..invalidate(markingQueueProvider(widget.quizId))
+                  ..invalidate(quizAnalyticsProvider(widget.quizId))),
+          ),
+          // Shown only when the server lets this teacher read the queue (quiz.view); the count is
+          // papers with written answers still unmarked.
+          if (ref.watch(markingQueueProvider(widget.quizId)).valueOrNull case final papers?)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: TextButton.icon(
+                onPressed: () => Navigator.of(context)
+                    .push(MaterialPageRoute<void>(
+                      builder: (_) => MarkingQueueScreen(quizId: widget.quizId, title: widget.quizTitle),
+                    ))
+                    .then((_) => ref
+                      ..invalidate(markingQueueProvider(widget.quizId))
+                      ..invalidate(quizAnalyticsProvider(widget.quizId))),
+                icon: Badge(
+                  isLabelVisible: papers.isNotEmpty,
+                  label: Text('${papers.length}'),
+                  child: const Icon(Icons.rate_review_outlined),
+                ),
+                label: const Text('Mark'),
+              ),
+            ),
+        ],
         bottom: TabBar(
           controller: _tabController,
-          labelColor: const Color(0xFF1D4ED8),
+          labelColor: const Color(0xFF6154D9),
           unselectedLabelColor: const Color(0xFF6B7280),
-          indicatorColor: const Color(0xFF1D4ED8),
+          indicatorColor: const Color(0xFF6154D9),
           labelStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
           tabs: const [
             Tab(text: 'Overview'),
@@ -279,7 +322,7 @@ class _KpiCard extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Icon(icon, size: 20, color: const Color(0xFF1D4ED8)),
+          Icon(icon, size: 20, color: const Color(0xFF6154D9)),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -344,7 +387,7 @@ class _PerformerRow extends StatelessWidget {
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF1D4ED8),
+                color: Color(0xFF6154D9),
               ),
             ),
             const SizedBox(width: 8),
@@ -388,7 +431,7 @@ class _ScoreDistributionChart extends StatelessWidget {
               barRods: [
                 BarChartRodData(
                   toY: entry.value.count.toDouble(),
-                  color: const Color(0xFF1D4ED8),
+                  color: const Color(0xFF6154D9),
                   width: 20,
                   borderRadius: const BorderRadius.vertical(
                     top: Radius.circular(4),
@@ -546,7 +589,7 @@ class _QuestionRow extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEFF6FF),
+                  color: const Color(0xFFF1EFFB),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -554,7 +597,7 @@ class _QuestionRow extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF1D4ED8),
+                    color: Color(0xFF6154D9),
                   ),
                 ),
               ),

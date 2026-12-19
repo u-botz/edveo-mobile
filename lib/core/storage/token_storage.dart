@@ -1,4 +1,6 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'dart:convert';
+import '../auth/offline_identity.dart';
 
 class TokenStorage {
   static const _storage = FlutterSecureStorage(
@@ -7,8 +9,9 @@ class TokenStorage {
   );
 
   static const _keyAccessToken = 'edveo_access_token';
-  static const _keyTenantSlug  = 'edveo_tenant_slug';
+  static const _keyTenantSlug = 'edveo_tenant_slug';
   static const _keyLastRefresh = 'edveo_last_refresh_at';
+  static const _keyIdentity = 'edveo_learner_identity';
 
   // In-memory cache — avoids a Keychain/Keystore platform-channel round-trip
   // on every outgoing request. Invalidated on write and on clearSession().
@@ -20,10 +23,11 @@ class TokenStorage {
     required String tenantSlug,
   }) async {
     _cachedToken = accessToken;
-    _cachedSlug  = tenantSlug;
+    _cachedSlug = tenantSlug;
     await Future.wait([
+      _storage.delete(key: _keyIdentity),
       _storage.write(key: _keyAccessToken, value: accessToken),
-      _storage.write(key: _keyTenantSlug,  value: tenantSlug),
+      _storage.write(key: _keyTenantSlug, value: tenantSlug),
       _storage.write(
         key: _keyLastRefresh,
         value: DateTime.now().millisecondsSinceEpoch.toString(),
@@ -64,8 +68,9 @@ class TokenStorage {
 
   static Future<void> clearSession() async {
     _cachedToken = null;
-    _cachedSlug  = null;
+    _cachedSlug = null;
     await Future.wait([
+      _storage.delete(key: _keyIdentity),
       _storage.delete(key: _keyAccessToken),
       _storage.delete(key: _keyTenantSlug),
       _storage.delete(key: _keyLastRefresh),
@@ -75,5 +80,31 @@ class TokenStorage {
   static Future<bool> hasSession() async {
     final token = await getAccessToken();
     return token != null && token.isNotEmpty;
+  }
+
+  static Future<void> saveIdentity(Map<String, dynamic> user) => _storage.write(
+    key: _keyIdentity,
+    value: jsonEncode({
+      'checked_at': DateTime.now().toUtc().toIso8601String(),
+      'user': user,
+    }),
+  );
+
+  static Future<Map<String, dynamic>?> offlineIdentity() async {
+    final slug = await getTenantSlug();
+    final raw = await _storage.read(key: _keyIdentity);
+    if (slug == null || raw == null) return null;
+    try {
+      final snapshot = jsonDecode(raw);
+      return snapshot is Map
+          ? offlineLearnerIdentity(
+              Map<String, dynamic>.from(snapshot),
+              slug,
+              DateTime.now(),
+            )
+          : null;
+    } catch (_) {
+      return null;
+    }
   }
 }

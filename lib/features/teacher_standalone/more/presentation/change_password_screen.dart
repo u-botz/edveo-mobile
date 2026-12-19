@@ -2,7 +2,6 @@ import 'package:dio/dio.dart';
 import 'package:edveo/features/auth/data/auth_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class ChangePasswordScreen extends ConsumerStatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -74,7 +73,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
         elevation: 0,
         title: Text(
           'Change Password',
-          style: GoogleFonts.plusJakartaSans(
+          style: TextStyle(fontFamily: 'EdveoSans',
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
@@ -90,7 +89,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
               if (_errorMessage != null) ...[
                 Text(
                   _errorMessage!,
-                  style: GoogleFonts.plusJakartaSans(
+                  style: TextStyle(fontFamily: 'EdveoSans',
                     color: const Color(0xFFDC2626),
                     fontSize: 13,
                   ),
@@ -129,7 +128,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
               FilledButton(
                 onPressed: _submitting ? null : _submit,
                 style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFF1D4ED8),
+                  backgroundColor: const Color(0xFF6154D9),
                   minimumSize: const Size.fromHeight(48),
                 ),
                 child: _submitting
@@ -143,7 +142,7 @@ class _ChangePasswordScreenState extends ConsumerState<ChangePasswordScreen> {
                       )
                     : Text(
                         'Update password',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: TextStyle(fontFamily: 'EdveoSans',
                           fontWeight: FontWeight.w700,
                         ),
                       ),

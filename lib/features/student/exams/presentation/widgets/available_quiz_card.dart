@@ -1,6 +1,7 @@
 import 'package:edveo/features/quizzes/data/models/available_quiz_model.dart';
 import 'package:edveo/features/student/courses/presentation/utils/course_theme.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class AvailableQuizCard extends StatelessWidget {
   final AvailableQuizModel quiz;
@@ -15,14 +16,7 @@ class AvailableQuizCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Quiz coming soon'),
-            duration: Duration(seconds: 2),
-          ),
-        );
-      },
+      onTap: () => context.push('/student/exams/${quiz.quizId}'),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,

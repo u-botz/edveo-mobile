@@ -1,11 +1,16 @@
+import '../../workspace/presentation/discovery_screen.dart';
+import '../../workspace/presentation/notifications_screen.dart';
+import '../../../core/widgets/workspace_widgets.dart';
 import 'package:edveo/core/theme/edveo_colors.dart';
-import 'package:flutter/foundation.dart';
+
 import 'package:edveo/features/auth/presentation/me_providers.dart';
+import 'package:edveo/features/student/presentation/student_menu_drawer.dart';
 import 'package:edveo/features/student_home/data/providers/student_home_providers.dart';
 import 'package:edveo/features/student_home/presentation/widgets/continue_learning_section.dart';
 import 'package:edveo/features/student_home/presentation/widgets/home_top_bar.dart';
 import 'package:edveo/features/student_home/presentation/widgets/next_class_card.dart';
 import 'package:edveo/features/student_home/presentation/widgets/recent_notice_card.dart';
+import 'package:edveo/features/student/study_plan/study_plan_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -45,13 +50,15 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen>
         me != null ? EdveoColors.tintForSlug(me.id) : const Color(0xFF1D4ED8);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: const Color(0xFFF7F7FA),
       body: Column(
         children: [
           HomeTopBar(
             displayName: me?.displayName ?? 'Student',
             initials: me?.initials ?? 'S',
             avatarColor: avatarColor,
+            onBellTap: () => pushWorkspace(context, const NotificationsScreen()),
+            onMenuTap: () => studentShellScaffoldKey.currentState?.openDrawer(),
           ),
           Container(height: 1, color: const Color(0xFFE5E7EB)),
           Expanded(
@@ -69,10 +76,15 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen>
                 if (isEmpty) return _buildEmpty();
 
                 return RefreshIndicator(
-                  color: const Color(0xFF16A34A),
-                  onRefresh: () => ref.refresh(studentHomeProvider.future),
+                  color: const Color(0xFF6154D9),
+                  onRefresh: () {
+                    ref.invalidate(studyPlanProvider);
+                    return ref.refresh(studentHomeProvider.future);
+                  },
                   child: CustomScrollView(
+                    physics: const AlwaysScrollableScrollPhysics(),
                     slivers: [
+                      SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(16, 16, 16, 0), child: OutlinedButton.icon(onPressed: () => pushWorkspace(context, const DiscoveryScreen()), icon: const Icon(Icons.explore_outlined), label: const Text('Explore courses')))),
                       if (home.nextLiveSession != null)
                         SliverToBoxAdapter(
                           child: Padding(
@@ -80,6 +92,7 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen>
                             child: NextClassCard(session: home.nextLiveSession!),
                           ),
                         ),
+                      const SliverToBoxAdapter(child: StudyPlanTodayCard()),
 
                       if (home.continueLearning.isNotEmpty)
                         SliverToBoxAdapter(
@@ -103,13 +116,13 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen>
                                   ),
                                 ),
                                 GestureDetector(
-                                  onTap: () {},
+                                  onTap: () => pushWorkspace(context, const NotificationsScreen()),
                                   child: const Text(
                                     'All notices',
                                     style: TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w600,
-                                      color: Color(0xFF16A34A),
+                                      color: Color(0xFF6154D9),
                                     ),
                                   ),
                                 ),
@@ -187,9 +200,10 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen>
 
   Widget _buildEmpty() {
     return RefreshIndicator(
-      color: const Color(0xFF16A34A),
+      color: const Color(0xFF6154D9),
       onRefresh: () => ref.refresh(studentHomeProvider.future),
       child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         children: [
           SizedBox(height: MediaQuery.of(context).size.height * 0.18),
           Center(
@@ -200,13 +214,13 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen>
                   width: 80,
                   height: 80,
                   decoration: const BoxDecoration(
-                    color: Color(0xFFF0FDF4),
+                    color: Color(0xFFF1EFFB),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     Icons.school_rounded,
                     size: 40,
-                    color: Color(0xFF16A34A),
+                    color: Color(0xFF6154D9),
                   ),
                 ),
                 const SizedBox(height: 20),
@@ -231,9 +245,7 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen>
                 const SizedBox(height: 24),
                 GestureDetector(
                   onTap: () {
-                    // Pull-to-refresh as the primary action since tab switching
-                    // requires a parent-level tab controller.
-                    ref.refresh(studentHomeProvider);
+                    pushWorkspace(context, const DiscoveryScreen());
                   },
                   child: Container(
                     padding: const EdgeInsets.symmetric(
@@ -241,11 +253,11 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen>
                       vertical: 13,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF16A34A),
+                      color: const Color(0xFF6154D9),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Text(
-                      'Refresh',
+                      'Explore courses',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w700,
@@ -263,6 +275,24 @@ class _StudentHomeScreenState extends ConsumerState<StudentHomeScreen>
   }
 
   Widget _buildError() {
+    return RefreshIndicator(
+      color: const Color(0xFF6154D9),
+      onRefresh: () => ref.refresh(studentHomeProvider.future).then((_) {}, onError: (_) {}),
+      child: LayoutBuilder(
+        builder: (context, box) => ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: _errorBody(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _errorBody() {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,

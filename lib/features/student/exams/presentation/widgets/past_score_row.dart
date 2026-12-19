@@ -1,5 +1,6 @@
 import 'package:edveo/features/quizzes/data/models/past_quiz_result_model.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 class PastScoreRow extends StatelessWidget {
@@ -36,13 +37,7 @@ class PastScoreRow extends StatelessWidget {
     final badgeColor = _badgeColor(result.gradeLetter);
 
     return GestureDetector(
-      // D-EX-009: attempt flow deferred — stub snackbar
-      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Quiz attempt coming soon'),
-          duration: Duration(seconds: 2),
-        ),
-      ),
+      onTap: () => context.push('/student/exams/${result.quizId}/result/${result.resultId}'),
       child: Container(
         decoration: BoxDecoration(
           color: Colors.white,

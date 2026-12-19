@@ -17,7 +17,7 @@ class CreateStudentRequest {
         'first_name': firstName,
         'last_name': lastName,
         'email': email,
-        'password': password,
+        if (password.isNotEmpty) 'password': password,
         if (phone != null && phone!.isNotEmpty) 'phone': phone,
         // role_slug intentionally omitted — backend always injects 'student'
       };

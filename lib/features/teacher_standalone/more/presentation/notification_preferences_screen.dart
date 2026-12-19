@@ -1,7 +1,6 @@
 import 'package:edveo/features/notifications/data/notification_preferences_repository.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class NotificationPreferencesScreen extends ConsumerStatefulWidget {
   const NotificationPreferencesScreen({super.key});
@@ -100,7 +99,7 @@ class _NotificationPreferencesScreenState
         elevation: 0,
         title: Text(
           'Notifications',
-          style: GoogleFonts.plusJakartaSans(
+          style: TextStyle(fontFamily: 'EdveoSans',
             fontSize: 16,
             fontWeight: FontWeight.w700,
           ),
@@ -112,7 +111,7 @@ class _NotificationPreferencesScreenState
               ? Center(
                   child: Text(
                     _error!,
-                    style: GoogleFonts.plusJakartaSans(color: Colors.red),
+                    style: TextStyle(fontFamily: 'EdveoSans', color: Colors.red),
                   ),
                 )
               : ListView.separated(
@@ -130,14 +129,14 @@ class _NotificationPreferencesScreenState
                       child: SwitchListTile(
                         title: Text(
                           _labelFor(pref.category),
-                          style: GoogleFonts.plusJakartaSans(
+                          style: TextStyle(fontFamily: 'EdveoSans',
                             fontWeight: FontWeight.w600,
                           ),
                         ),
                         subtitle: pref.isMandatory
                             ? Text(
                                 'Required',
-                                style: GoogleFonts.plusJakartaSans(
+                                style: TextStyle(fontFamily: 'EdveoSans',
                                   fontSize: 12,
                                   color: const Color(0xFF6B7280),
                                 ),

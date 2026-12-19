@@ -1,11 +1,16 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart';
+import 'package:edveo/features/quizzes/data/models/quiz_model.dart';
+import 'package:edveo/features/quizzes/data/repositories/quiz_repository.dart';
+import 'package:edveo/features/student/courses/data/course_detail_data.dart' show apiMessage;
+import 'package:edveo/features/teacher_standalone/more/quizzes/editor/quiz_questions_screen.dart';
+import 'package:edveo/features/teacher_standalone/more/quizzes/editor/quiz_settings_screen.dart';
 import 'package:edveo/features/teacher_standalone/more/quizzes/presentation/quiz_analytics_screen.dart';
 import 'package:edveo/features/teacher_standalone/more/quizzes/presentation/quiz_list_provider.dart';
 import 'package:edveo/features/teacher_standalone/more/quizzes/presentation/widgets/quiz_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class QuizListScreen extends ConsumerStatefulWidget {
   const QuizListScreen({super.key});
@@ -63,11 +68,54 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
     ref.read(quizListProvider.notifier).applyStatusFilter(status);
   }
 
-  Future<void> _openCreateQuiz() async {
-    const url = 'https://app.edveo.co/quiz/create';
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
+  /// Opens a screen and refreshes the list when it closes (a quiz made, renamed or given questions).
+  Future<void> _openAndRefresh(Widget screen) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => screen));
+    if (mounted) await ref.read(quizListProvider.notifier).refresh();
+  }
+
+  Future<void> _openCreateQuiz() => _openAndRefresh(const QuizSettingsScreen());
+
+  /// Unpublish, close and duplicate change what students see (or add a quiz): asked first.
+  static const _confirm = {
+    QuizAction.unpublish: 'Students will no longer see this quiz. Attempts already made are kept.',
+    QuizAction.close: 'Students can no longer start this quiz. Anyone mid-attempt can still hand in. You can reopen it later.',
+    QuizAction.duplicate: 'A copy with the same settings and questions is made as a draft.',
+  };
+
+  Future<void> _runAction(QuizModel quiz, QuizAction action) async {
+    if (action == QuizAction.edit) return _openAndRefresh(QuizQuestionsScreen(quizId: quiz.id));
+    final question = _confirm[action];
+    if (question != null) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: Text('${action.label}?'),
+          content: Text(question),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+            FilledButton(onPressed: () => Navigator.pop(d, true), child: Text(action.label)),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await ref.read(quizRepositoryProvider).run(quiz.id, action);
+      messenger.showSnackBar(SnackBar(
+        content: Text(switch (action) {
+          QuizAction.publish || QuizAction.reopen => '${quiz.title} is live for students.',
+          QuizAction.unpublish => '${quiz.title} is hidden from students.',
+          QuizAction.close => '${quiz.title} is closed to new attempts.',
+          QuizAction.duplicate => 'Copy made as a draft.',
+          QuizAction.edit => '',
+        }),
+      ));
+      await ref.read(quizListProvider.notifier).refresh();
+    } on DioException catch (e) {
+      // The server's reason, e.g. "Add graded questions before activating this quiz."
+      messenger.showSnackBar(SnackBar(content: Text(apiMessage(e))));
     }
   }
 
@@ -88,10 +136,7 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         titleSpacing: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
+        leading: const BackButton(),
         title: const Text(
           'Quizzes',
           style: TextStyle(
@@ -102,7 +147,7 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_rounded, color: Color(0xFF1D4ED8)),
+            icon: const Icon(Icons.add_rounded, color: Color(0xFF6154D9)),
             tooltip: 'Create Quiz',
             onPressed: _openCreateQuiz,
           ),
@@ -138,7 +183,7 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
                 ),
                 focusedBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(10),
-                  borderSide: const BorderSide(color: Color(0xFF1D4ED8), width: 1.5),
+                  borderSide: const BorderSide(color: Color(0xFF6154D9), width: 1.5),
                 ),
               ),
             ),
@@ -158,7 +203,7 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
                     label: Text(filter.label),
                     selected: isSelected,
                     onSelected: (_) => _setStatus(filter.value),
-                    selectedColor: const Color(0xFF1D4ED8),
+                    selectedColor: const Color(0xFF6154D9),
                     labelStyle: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
@@ -167,7 +212,7 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
                     backgroundColor: Colors.white,
                     side: BorderSide(
                       color: isSelected
-                          ? const Color(0xFF1D4ED8)
+                          ? const Color(0xFF6154D9)
                           : const Color(0xFFE5E7EB),
                     ),
                     padding: const EdgeInsets.symmetric(horizontal: 4),
@@ -182,7 +227,16 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
             child: switch (state) {
               QuizListLoading() => const Center(child: CircularProgressIndicator()),
               QuizListFeatureUnavailable() => const Center(
-                  child: Text('Quiz feature is not available.'),
+                  child: Padding(
+                    padding: EdgeInsets.all(32),
+                    child: Text(
+                      "Quizzes aren't part of your academy's plan yet. "
+                      'The academy owner can add them from Account & settings → plan, '
+                      'or on the website.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Color(0xFF6B7280), height: 1.5),
+                    ),
+                  ),
                 ),
               QuizListError(:final message) => Center(
                   child: Column(
@@ -212,29 +266,51 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
 
   Widget _buildList(QuizListLoaded state) {
     if (state.items.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.quiz_outlined, size: 48, color: Color(0xFFD1D5DB)),
-            const SizedBox(height: 12),
-            const Text(
-              'No quizzes found',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Color(0xFF374151),
+      final filtered = _searchController.text.isNotEmpty || _selectedStatus != null;
+      // Pull down works here too, so a quiz made on the website shows up.
+      return RefreshIndicator(
+        onRefresh: () => ref.read(quizListProvider.notifier).refresh(),
+        child: LayoutBuilder(
+          builder: (context, box) => ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.quiz_outlined, size: 48, color: Color(0xFFD1D5DB)),
+                      const SizedBox(height: 12),
+                      Text(
+                        filtered ? 'No quizzes match' : 'No quizzes yet',
+                        style: const TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF374151),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        filtered ? 'Try another search or status.' : 'Make your first quiz for your students.',
+                        style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
+                        textAlign: TextAlign.center,
+                      ),
+                      if (!filtered) ...[
+                        const SizedBox(height: 18),
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(backgroundColor: const Color(0xFF6154D9)),
+                          onPressed: _openCreateQuiz,
+                          icon: const Icon(Icons.add_rounded),
+                          label: const Text('Create a quiz'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _searchController.text.isNotEmpty || _selectedStatus != null
-                  ? 'Try adjusting your filters.'
-                  : 'Create your first quiz on the web dashboard.',
-              style: const TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
-              textAlign: TextAlign.center,
-            ),
-          ],
+            ],
+          ),
         ),
       );
     }
@@ -274,6 +350,7 @@ class _QuizListScreenState extends ConsumerState<QuizListScreen> {
           return QuizCard(
             quiz: quiz,
             onTap: () => _openAnalytics(quiz.id, quiz.title),
+            onAction: (a) => _runAction(quiz, a),
           );
         },
       ),

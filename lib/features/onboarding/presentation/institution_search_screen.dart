@@ -9,11 +9,13 @@ import '../../../core/storage/token_storage.dart';
 import '../../../core/widgets/edveo_brand_header.dart';
 import '../../../core/widgets/edveo_search_field.dart';
 import '../data/models/institution.dart';
+import '../data/entry_role.dart';
 import 'providers/institution_search_providers.dart';
 import 'widgets/institution_list_tile.dart';
 
 class InstitutionSearchScreen extends ConsumerStatefulWidget {
-  const InstitutionSearchScreen({super.key});
+  const InstitutionSearchScreen({super.key, this.entryRole});
+  final EntryRole? entryRole;
 
   @override
   ConsumerState<InstitutionSearchScreen> createState() =>
@@ -29,11 +31,22 @@ class _InstitutionSearchScreenState
   void _onInstitutionTapped(Institution institution) async {
     await TokenStorage.saveTenantSlug(institution.slug);
     if (mounted) {
-      context.go('/login', extra: institution.slug);
+      context.go(
+        Uri(
+          path: '/login',
+          queryParameters: {
+            'tenant': institution.slug,
+            if (widget.entryRole != null) 'entry': widget.entryRole!.name,
+          },
+        ).toString(),
+      );
     }
   }
 
-  Widget _buildResultsSection(AsyncValue<List<Institution>?> searchAsync, bool isIdle) {
+  Widget _buildResultsSection(
+    AsyncValue<List<Institution>?> searchAsync,
+    bool isIdle,
+  ) {
     if (isIdle) {
       return const SizedBox.shrink();
     }
@@ -41,11 +54,11 @@ class _InstitutionSearchScreenState
     return searchAsync.when(
       data: (results) {
         if (results == null) return const SizedBox.shrink();
-        
+
         if (results.isEmpty) {
           return Center(
             child: Semantics(
-              label: 'No institutions found, try a different search',
+              label: 'No creators or academies found, try a different search',
               child: Column(
                 children: [
                   const SizedBox(height: 32),
@@ -56,7 +69,7 @@ class _InstitutionSearchScreenState
                   ),
                   const SizedBox(height: 12),
                   const Text(
-                    'No institutions found',
+                    'No creators or academies found',
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
@@ -96,10 +109,7 @@ class _InstitutionSearchScreenState
                   duration: const Duration(milliseconds: 200),
                   curve: Curves.easeOut,
                   builder: (context, value, child) {
-                    return Opacity(
-                      opacity: value,
-                      child: child,
-                    );
+                    return Opacity(opacity: value, child: child);
                   },
                   child: InstitutionListTile(
                     institution: inst,
@@ -164,20 +174,20 @@ class _InstitutionSearchScreenState
 
                       // Headline
                       Text(
-                        'Find your institution',
+                        widget.entryRole == EntryRole.educator
+                            ? 'Find your academy'
+                            : 'Find your creator',
                         style: EdveoTypography.screenH1,
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        'Search by name to get started',
+                        'Search for a creator or online academy',
                         style: EdveoTypography.screenSub,
                       ),
                       const SizedBox(height: 20),
 
                       // Search field
-                      EdveoSearchField(
-                        onChanged: _onQueryChanged,
-                      ),
+                      EdveoSearchField(onChanged: _onQueryChanged),
                       const SizedBox(height: 24),
 
                       // Results section
@@ -187,53 +197,9 @@ class _InstitutionSearchScreenState
                   ),
                 ),
               ),
-
-              // 3. Footer
-              const _Footer(),
             ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _Footer extends StatelessWidget {
-  const _Footer();
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 24, left: 24, right: 24),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Text(
-            'New institute? ',
-            style: EdveoTypography.footerText,
-          ),
-          GestureDetector(
-            onTap: () {
-              // TODO: Route to M2 registration flow
-            },
-            behavior: HitTestBehavior.opaque,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Get started',
-                  style: EdveoTypography.footerLink,
-                ),
-                const SizedBox(width: 4),
-                const Icon(
-                  Icons.arrow_forward_rounded,
-                  size: 14,
-                  color: EdveoColors.textLink,
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }

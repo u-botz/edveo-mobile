@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 /// Shared institution avatar widget.
 /// Renders a network image if [logoUrl] is provided; falls back to coloured
@@ -85,7 +84,7 @@ class _Initials extends StatelessWidget {
     return Center(
       child: Text(
         initials,
-        style: GoogleFonts.plusJakartaSans(
+        style: TextStyle(fontFamily: 'EdveoSans',
           fontSize: fontSize,
           fontWeight: FontWeight.w800,
           color: Colors.white,

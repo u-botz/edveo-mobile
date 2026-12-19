@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:edveo/features/auth/presentation/login_screen.dart' show indianMobile;
 import 'package:edveo/features/students/data/models/create_student_request.dart';
 import 'package:edveo/features/teacher_standalone/presentation/create_student_provider.dart';
 import 'package:edveo/features/teacher_standalone/presentation/students_provider.dart';
@@ -40,9 +40,7 @@ class _CreateStudentBottomSheetState
       lastName: _lastNameController.text.trim(),
       email: _emailController.text.trim().toLowerCase(),
       password: _passwordController.text,
-      phone: _phoneController.text.trim().isEmpty
-          ? null
-          : _phoneController.text.trim(),
+      phone: indianMobile(_phoneController.text),
     );
     ref.read(createStudentProvider.notifier).submit(request);
   }
@@ -52,7 +50,7 @@ class _CreateStudentBottomSheetState
     FontWeight weight = FontWeight.w400,
     Color color = const Color(0xFF111827),
   }) =>
-      GoogleFonts.plusJakartaSans(
+      TextStyle(fontFamily: 'EdveoSans',
           fontSize: size, fontWeight: weight, color: color);
 
   @override
@@ -159,7 +157,7 @@ class _CreateStudentBottomSheetState
               textInputAction: TextInputAction.next,
               obscureText: !_passwordVisible,
               decoration: InputDecoration(
-                labelText: 'Password',
+                labelText: 'Website password (optional)',
                 suffixIcon: IconButton(
                   icon: Icon(
                     _passwordVisible
@@ -173,21 +171,21 @@ class _CreateStudentBottomSheetState
                 ),
               ),
               validator: (v) {
-                if (v == null || v.isEmpty) return 'Password is required';
-                if (v.length < 8) return 'Password must be at least 8 characters';
+                if (v != null && v.isNotEmpty && v.length < 8) return 'Password must be at least 8 characters';
                 return null;
               },
               enabled: !isLoading,
             ),
             const SizedBox(height: 12),
 
-            // Phone (optional)
+            // Phone: the student signs in to the app with a code sent here
             TextFormField(
+              validator: (v) => indianMobile(v ?? '') == null ? 'Enter their 10-digit mobile number' : null,
               controller: _phoneController,
               textInputAction: TextInputAction.done,
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
-                labelText: 'Phone (optional)',
+                labelText: 'Mobile number',
                 hintText: '+91 98765 43210',
               ),
               onFieldSubmitted: (_) {

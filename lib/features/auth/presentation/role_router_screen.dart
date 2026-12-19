@@ -4,9 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../core/auth/session_manager.dart';
+import '../../../core/push.dart';
 import '../../../core/storage/token_storage.dart';
 import '../data/auth_repository.dart';
 import '../data/branding_repository.dart';
@@ -163,15 +163,19 @@ class _RoleRouterScreenState extends ConsumerState<RoleRouterScreen>
 
   // ── Exit animation → navigation ──────────────────────────────────────────────
 
+  /// To the user's home; a push tapped while the app was closed opens on top of it.
+  void _go(String route) {
+    context.go(route);
+    WidgetsBinding.instance.addPostFrameCallback((_) => Push.openPendingTap());
+  }
+
   void _onExitAnimationStatus(AnimationStatus status) {
     if (status == AnimationStatus.completed) {
       // Animation is done — schedule navigation on the next frame.
       // This ensures the GoRouter InheritedElement has no remaining
       // dependents when the route is replaced.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _pendingRoute != null) {
-          context.go(_pendingRoute!);
-        }
+        if (mounted && _pendingRoute != null) _go(_pendingRoute!);
       });
     }
   }
@@ -189,30 +193,23 @@ class _RoleRouterScreenState extends ConsumerState<RoleRouterScreen>
 
       ref.read(currentMeProvider.notifier).state = me;
 
-      String? route;
-      switch (me.role) {
-        case 'student':
-          // Offline-institution students get the institutional shell with
-          // attendance, schedule, and fee tracking instead of the online shell.
-          route = me.tenant.tenantCategory == 'offline_institution'
-              ? '/institutional-student/home'
-              : '/student/home';
-        case 'teacher':
-          route = '/teacher/home';
-        case 'owner':
-        case 'standalone_teacher':
-          route = '/standalone/home';
-        default:
-          await TokenStorage.clearSession();
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) context.go('/');
-          });
-          return;
+      final String route;
+      if (me.isLearner) {
+        route = me.offlineSession ? '/student/offline' : '/student/home';
+      } else if (me.canUseCreatorWorkspace) {
+        route = '/standalone/home';
+      } else {
+        await TokenStorage.clearSession();
+        ref.read(currentMeProvider.notifier).state = null;
+        if (mounted) context.go('/');
+        return;
       }
 
       // Start proactive refresh timer — session confirmed
-      if (mounted) {
+      if (mounted && !me.offlineSession) {
         ref.read(sessionManagerProvider).startTimer();
+        // Signed in (fresh, or restored on launch): this phone receives the user's pushes.
+        unawaited(Push.register(ref.read(apiClientProvider).dio));
       }
 
       _pendingRoute = route;
@@ -240,7 +237,7 @@ class _RoleRouterScreenState extends ConsumerState<RoleRouterScreen>
     if (elapsed.inMilliseconds < 300) {
       // Fast path: skip exit animation entirely — navigate next frame.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.go(_pendingRoute!);
+        if (mounted) _go(_pendingRoute!);
       });
       return;
     }
@@ -409,7 +406,7 @@ class _Content extends StatelessWidget {
                     if (name.isNotEmpty)
                       Text(
                         name,
-                        style: GoogleFonts.plusJakartaSans(
+                        style: TextStyle(fontFamily: 'EdveoSans',
                           fontSize: 20,
                           fontWeight: FontWeight.w700,
                           color: const Color(0xFF111827),
@@ -425,7 +422,7 @@ class _Content extends StatelessWidget {
                         offset: const Offset(0, -6),
                         child: Text(
                           city,
-                          style: GoogleFonts.plusJakartaSans(
+                          style: TextStyle(fontFamily: 'EdveoSans',
                             fontSize: 12.5,
                             fontWeight: FontWeight.w400,
                             color: const Color(0xFF6B7280),
@@ -457,7 +454,7 @@ class _Content extends StatelessWidget {
                     // Status text
                     Text(
                       statusText,
-                      style: GoogleFonts.plusJakartaSans(
+                      style: TextStyle(fontFamily: 'EdveoSans',
                         fontSize: 13.5,
                         fontWeight: FontWeight.w500,
                         color: const Color(0xFF6B7280),
@@ -471,7 +468,7 @@ class _Content extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         'Slow connection?',
-                        style: GoogleFonts.plusJakartaSans(
+                        style: TextStyle(fontFamily: 'EdveoSans',
                           fontSize: 11,
                           fontWeight: FontWeight.w500,
                           color: const Color(0xFF6B7280),
@@ -487,7 +484,7 @@ class _Content extends StatelessWidget {
                         onTap: onRetry,
                         child: Text(
                           'Retry',
-                          style: GoogleFonts.plusJakartaSans(
+                          style: TextStyle(fontFamily: 'EdveoSans',
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
                             color: accentColor,
@@ -510,7 +507,7 @@ class _Content extends StatelessWidget {
           child: Center(
             child: Text(
               'powered by edveo',
-              style: GoogleFonts.plusJakartaSans(
+              style: TextStyle(fontFamily: 'EdveoSans',
                 fontSize: 11,
                 fontWeight: FontWeight.w500,
                 color: const Color(0xFF9CA3AF),

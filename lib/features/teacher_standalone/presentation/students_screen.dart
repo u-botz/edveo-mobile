@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:edveo/features/students/data/models/student_model.dart';
 import 'create_student_bottom_sheet.dart';
+import 'student_page_screen.dart';
 import 'students_provider.dart';
 
 // ── Tokens ────────────────────────────────────────────────────────────────────
@@ -37,7 +37,7 @@ class _C {
 }
 
 // Cached base styles — avoids GoogleFonts() construction per build call.
-final _pjsBase = GoogleFonts.plusJakartaSans();
+final _pjsBase = TextStyle(fontFamily: 'EdveoSans', );
 
 TextStyle _pjs({double size=13, FontWeight weight=FontWeight.w400,
   Color color=_C.textPrimary, double ls=0, double? lh}) =>
@@ -297,7 +297,9 @@ class _StandaloneStudentsScreenState
                         return _StudentCard(
                           student: student,
                           highlighted: false,
-                          onTap: () {},
+                          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                            builder: (_) => StudentPageScreen(student: student),
+                          )),
                           // Cap delay at 10 cards to avoid burst of 50+ timers
                           // when a full page loads at once.
                           delay: Duration(
@@ -649,8 +651,3 @@ class _RingPainter extends CustomPainter {
 
   @override bool shouldRepaint(_RingPainter old) => old.pct != pct;
 }
-
-/*
-// Phase 2 student-detail sheet preserved below — enable by wiring onTap above.
-class _StudentSheet extends StatelessWidget { ... }
-*/

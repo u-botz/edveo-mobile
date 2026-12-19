@@ -1,4 +1,5 @@
 import 'package:edveo/features/quizzes/data/providers/student_exams_providers.dart';
+import 'package:edveo/features/student/exams/presentation/exam_history_screen.dart';
 import 'package:edveo/features/student/exams/presentation/widgets/exams_stat_strip.dart';
 import 'package:edveo/features/student/exams/presentation/widgets/exams_top_bar.dart';
 import 'package:edveo/features/student/exams/presentation/widgets/past_score_row.dart';
@@ -7,7 +8,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 class StudentExamsScreen extends ConsumerWidget {
-  const StudentExamsScreen({super.key});
+  const StudentExamsScreen({super.key, this.inTab = false});
+
+  /// True as the bottom tab; otherwise it was pushed (menu, Account, a push) and needs Back.
+  final bool inTab;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -17,7 +21,7 @@ class StudentExamsScreen extends ConsumerWidget {
       backgroundColor: const Color(0xFFF9FAFB),
       body: Column(
         children: [
-          const ExamsTopBar(),
+          ExamsTopBar(showBack: !inTab),
           Expanded(
             child: examsAsync.when(
               loading: () => const _ExamsSkeletonLoader(),
@@ -25,9 +29,11 @@ class StudentExamsScreen extends ConsumerWidget {
                 onRetry: () => ref.refresh(studentExamsProvider),
               ),
               data: (exams) => RefreshIndicator(
-                color: const Color(0xFF059669),
+                color: const Color(0xFF6154D9),
                 onRefresh: () => ref.refresh(studentExamsProvider.future),
                 child: CustomScrollView(
+                  // Pull-to-refresh must work on an empty list too.
+                  physics: const AlwaysScrollableScrollPhysics(),
                   slivers: [
                     // 3-card stat strip
                     SliverToBoxAdapter(
@@ -38,11 +44,11 @@ class StudentExamsScreen extends ConsumerWidget {
                       ),
                     ),
 
-                    // Upcoming Quizzes
+                    // Upcoming tests
                     if (exams.upcomingQuizzes.isNotEmpty) ...[
                       SliverToBoxAdapter(
                         child: _SectionHeader(
-                          title: 'Upcoming Quizzes',
+                          title: 'Upcoming tests',
                         ),
                       ),
                       SliverList(
@@ -58,15 +64,11 @@ class StudentExamsScreen extends ConsumerWidget {
                     // Past Scores
                     if (exams.pastScores.isNotEmpty) ...[
                       SliverToBoxAdapter(
+                        // The latest 20 come with this screen; See all pages through every attempt.
                         child: _SectionHeader(
                           title: 'Past Scores',
-                          actionLabel: 'View all',
-                          onAction: () => ScaffoldMessenger.of(context)
-                              .showSnackBar(
-                            const SnackBar(
-                              content: Text('View all coming soon'),
-                              duration: Duration(seconds: 2),
-                            ),
+                          onSeeAll: () => Navigator.of(context).push(
+                            MaterialPageRoute<void>(builder: (_) => const ExamHistoryScreen()),
                           ),
                         ),
                       ),
@@ -105,42 +107,28 @@ class StudentExamsScreen extends ConsumerWidget {
 
 class _SectionHeader extends StatelessWidget {
   final String title;
-  final String? actionLabel;
-  final VoidCallback? onAction;
+  final VoidCallback? onSeeAll;
 
-  const _SectionHeader({
-    required this.title,
-    this.actionLabel,
-    this.onAction,
-  });
+  const _SectionHeader({required this.title, this.onSeeAll});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+      padding: const EdgeInsets.fromLTRB(20, 4, 12, 10),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 15,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF111827),
-            ),
-          ),
-          if (actionLabel != null && onAction != null)
-            GestureDetector(
-              onTap: onAction,
-              child: Text(
-                actionLabel!,
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: Color(0xFF16A34A),
-                ),
+          Expanded(
+            child: Text(
+              title,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: Color(0xFF111827),
               ),
             ),
+          ),
+          if (onSeeAll != null)
+            TextButton(onPressed: onSeeAll, child: const Text('See all')),
         ],
       ),
     );
@@ -224,7 +212,7 @@ class _ExamsEmptyState extends StatelessWidget {
             Icon(Icons.quiz_outlined, size: 48, color: Color(0xFFD1D5DB)),
             SizedBox(height: 12),
             Text(
-              'No exams yet',
+              'No tests yet',
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
@@ -233,7 +221,7 @@ class _ExamsEmptyState extends StatelessWidget {
             ),
             SizedBox(height: 6),
             Text(
-              'Upcoming and completed quizzes will appear here.',
+              'Upcoming and completed tests will appear here. Pull down to check again.',
               style: TextStyle(fontSize: 13, color: Color(0xFF9CA3AF)),
               textAlign: TextAlign.center,
             ),

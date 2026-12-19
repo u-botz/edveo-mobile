@@ -1,4 +1,5 @@
 import 'package:edveo/features/quizzes/data/models/quiz_model.dart';
+import 'package:edveo/features/quizzes/data/repositories/quiz_repository.dart';
 import 'package:edveo/features/teacher_standalone/more/quizzes/presentation/widgets/quiz_status_badge.dart';
 import 'package:flutter/material.dart';
 
@@ -6,7 +7,10 @@ class QuizCard extends StatelessWidget {
   final QuizModel quiz;
   final VoidCallback onTap;
 
-  const QuizCard({super.key, required this.quiz, required this.onTap});
+  /// Publish, close, duplicate… ; no menu when null.
+  final ValueChanged<QuizAction>? onAction;
+
+  const QuizCard({super.key, required this.quiz, required this.onTap, this.onAction});
 
   @override
   Widget build(BuildContext context) {
@@ -50,6 +54,20 @@ class QuizCard extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
                 QuizStatusBadge(status: quiz.status, label: quiz.statusLabel),
+                if (onAction != null && quizActions(quiz.status).isNotEmpty)
+                  SizedBox(
+                    width: 28,
+                    height: 24,
+                    child: PopupMenuButton<QuizAction>(
+                      padding: EdgeInsets.zero,
+                      tooltip: 'Quiz actions',
+                      icon: const Icon(Icons.more_vert_rounded, size: 20, color: Color(0xFF6B7280)),
+                      onSelected: onAction,
+                      itemBuilder: (_) => [
+                        for (final a in quizActions(quiz.status)) PopupMenuItem(value: a, child: Text(a.label)),
+                      ],
+                    ),
+                  ),
               ],
             ),
             const SizedBox(height: 8),

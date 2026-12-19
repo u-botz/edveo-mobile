@@ -24,6 +24,10 @@ class AuthInterceptor extends Interceptor {
     RequestOptions options,
     RequestInterceptorHandler handler,
   ) async {
+    if (options.extra['publicRequest'] == true) {
+      handler.next(options);
+      return;
+    }
     final token = await TokenStorage.getAccessToken();
     final slug = await TokenStorage.getTenantSlug();
 
@@ -31,7 +35,7 @@ class AuthInterceptor extends Interceptor {
       options.headers['Authorization'] = 'Bearer $token';
     }
     if (slug != null) {
-      options.headers['X-Tenant-Slug'] = slug;
+      options.headers.putIfAbsent('X-Tenant-Slug', () => slug);
     }
 
     handler.next(options);
@@ -43,6 +47,10 @@ class AuthInterceptor extends Interceptor {
     DioException err,
     ErrorInterceptorHandler handler,
   ) async {
+    if (err.requestOptions.extra['publicRequest'] == true) {
+      handler.next(err);
+      return;
+    }
     final statusCode = err.response?.statusCode;
     final path = err.requestOptions.path;
 
@@ -94,8 +102,7 @@ class AuthInterceptor extends Interceptor {
         ),
       );
 
-      final newToken =
-          response.data['data']['access_token'] as String?;
+      final newToken = response.data['data']['access_token'] as String?;
 
       if (newToken != null) {
         await TokenStorage.updateToken(newToken);
@@ -120,7 +127,9 @@ class AuthInterceptor extends Interceptor {
   void _retryPending(String newToken) {
     for (final pending in _pendingQueue) {
       pending.options.headers['Authorization'] = 'Bearer $newToken';
-      _dio.fetch(pending.options).then(
+      _dio
+          .fetch(pending.options)
+          .then(
             (response) => pending.handler.resolve(response),
             onError: (e) => pending.handler.next(e as DioException),
           );
@@ -149,4 +158,3 @@ class _PendingRequest {
 
   _PendingRequest(this.options, this.handler);
 }
-

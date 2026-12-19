@@ -1,123 +1,72 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'home_screen.dart';
+import '../../auth/presentation/me_providers.dart';
 import '../courses/presentation/courses_screen.dart';
-import 'students_screen.dart';
-import '../more/presentation/more_screen.dart';
-import 'live_session_screen.dart';
+import '../../workspace/presentation/creator_home_screen.dart';
+import '../../workspace/presentation/creator_more_screen.dart';
+import '../../workspace/presentation/audience_screen.dart';
+import '../../workspace/presentation/live_classes_screen.dart';
 
-class StandaloneTeacherShell extends ConsumerStatefulWidget {
+class StandaloneTeacherShell extends ConsumerWidget {
   const StandaloneTeacherShell({super.key});
-
   @override
-  ConsumerState<StandaloneTeacherShell> createState() =>
-      _StandaloneTeacherShellState();
-}
-
-class _StandaloneTeacherShellState
-    extends ConsumerState<StandaloneTeacherShell> {
-  int _currentIndex = 0;
-
-  final List<Widget> _pages = [
-    const StandaloneHomeScreen(),
-    const StandaloneTeacherCoursesScreen(),
-    const StandaloneStudentsScreen(),
-    const StandaloneLiveSessionScreen(),
-    const StandaloneMoreScreen(),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final me = ref.watch(currentMeProvider);
+    final selected = ref.watch(creatorTabProvider);
+    final pages = <({int id, String label, IconData icon, Widget page})>[
+      (
+        id: 0,
+        label: 'Home',
+        icon: Icons.home_outlined,
+        page: const CreatorHomeScreen(),
+      ),
+      if (me?.hasCapability('course.view') == true)
+        (
+          id: 1,
+          label: 'Courses',
+          icon: Icons.auto_stories_outlined,
+          page: const StandaloneTeacherCoursesScreen(),
+        ),
+      if (me?.hasModule('module.live_sessions') == true &&
+          me?.hasCapability('live_session.view') == true)
+        (
+          id: 2,
+          label: 'Live',
+          icon: Icons.videocam_outlined,
+          page: const LiveClassesScreen(creator: true),
+        ),
+      if (me?.hasCapability('students.view') == true ||
+          me?.hasCapability('lead_management.view') == true)
+        (
+          id: 3,
+          label: 'Students',
+          icon: Icons.people_outline,
+          page: const AudienceScreen(),
+        ),
+      (
+        id: 4,
+        label: 'More',
+        icon: Icons.grid_view_outlined,
+        page: const CreatorMoreScreen(),
+      ),
+    ];
+    final index = pages.indexWhere((p) => p.id == selected);
     return Scaffold(
-      body: _pages[_currentIndex],
-      bottomNavigationBar: _BottomTabBar(
-        currentIndex: _currentIndex,
-        onTap: (i) => setState(() => _currentIndex = i),
+      body: IndexedStack(
+        index: index < 0 ? 0 : index,
+        children: [
+          for (final p in pages)
+            KeyedSubtree(key: ValueKey(p.id), child: p.page),
+        ],
       ),
-    );
-  }
-}
-
-
-
-// ── Design-spec bottom tab bar ────────────────────────────────────────────────
-
-const _tabItems = [
-  (Icons.home_rounded, Icons.home_outlined, 'Home'),
-  (Icons.play_circle_rounded, Icons.play_circle_outline, 'Courses'),
-  (Icons.people_rounded, Icons.people_outline, 'Students'),
-  (Icons.videocam_rounded, Icons.videocam_outlined, 'Live'),
-  (Icons.grid_view_rounded, Icons.grid_view_outlined, 'More'),
-];
-
-class _BottomTabBar extends StatelessWidget {
-  final int currentIndex;
-  final ValueChanged<int> onTap;
-
-  const _BottomTabBar({
-    required this.currentIndex,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 74 + MediaQuery.of(context).padding.bottom,
-      decoration: const BoxDecoration(
-        color: Color(0xFFFFFFFF),
-        border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
-      ),
-      child: Row(
-        children: List.generate(_tabItems.length, (i) {
-          final (activeIcon, idleIcon, label) = _tabItems[i];
-          final isActive = i == currentIndex;
-          return Expanded(
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: () => onTap(i),
-              child: Semantics(
-                label: label,
-                selected: isActive,
-                button: true,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const SizedBox(height: 10),
-                    // Active pill
-                    AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      width: isActive ? 20 : 0,
-                      height: 3,
-                      margin: const EdgeInsets.only(bottom: 6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF1D4ED8),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
-                    Icon(
-                      isActive ? activeIcon : idleIcon,
-                      size: 22,
-                      color: isActive
-                          ? const Color(0xFF1D4ED8)
-                          : const Color(0xFF9CA3AF),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-                        color: isActive
-                            ? const Color(0xFF1D4ED8)
-                            : const Color(0xFF9CA3AF),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          );
-        }),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: index < 0 ? 0 : index,
+        onDestinationSelected: (i) =>
+            ref.read(creatorTabProvider.notifier).state = pages[i].id,
+        destinations: [
+          for (final p in pages)
+            NavigationDestination(icon: Icon(p.icon), label: p.label),
+        ],
       ),
     );
   }

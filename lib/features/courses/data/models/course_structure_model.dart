@@ -5,12 +5,16 @@ class LessonStructure {
   final String? sourceIdentifier;
   final int sortOrder;
 
+  /// video, pdf, document, image or simulation.
+  final String fileType;
+
   const LessonStructure({
     required this.id,
     required this.title,
     this.sourceType,
     this.sourceIdentifier,
     required this.sortOrder,
+    this.fileType = 'video',
   });
 
   factory LessonStructure.fromJson(Map<String, dynamic> json) => LessonStructure(
@@ -19,6 +23,7 @@ class LessonStructure {
         sourceType:       json['source_type'] as String?,
         sourceIdentifier: json['source_identifier'] as String?,
         sortOrder:        json['sort_order'] as int,
+        fileType:         json['file_type'] as String? ?? 'video',
       );
 }
 

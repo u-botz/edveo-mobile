@@ -11,7 +11,9 @@ class CoursesTopBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final topPadding = MediaQuery.of(context).padding.top;
     final count = coursesAsync.valueOrNull?.length;
-    final countLabel = count != null ? '$count ENROLLED' : '— ENROLLED';
+    final countLabel = count != null
+        ? '$count ${count == 1 ? 'course' : 'courses'} in your library'
+        : 'Your course library';
 
     return Container(
       color: Colors.white,
@@ -32,63 +34,23 @@ class CoursesTopBar extends StatelessWidget {
                         countLabel,
                         style: const TextStyle(
                           fontSize: 11,
-                          color: Color(0xFF9CA3AF),
+                          color: Color(0xFF686978),
                           fontWeight: FontWeight.w600,
                           letterSpacing: 0.4,
                         ),
                       ),
                       const SizedBox(height: 2),
                       const Text(
-                        'My Courses',
+                        'My learning',
                         style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
                           color: Color(0xFF111827),
                           letterSpacing: -0.4,
                         ),
                       ),
                     ],
                   ),
-                ),
-
-                // Bell with red dot
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    GestureDetector(
-                      onTap: () => ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text('Notifications coming soon'),
-                          duration: Duration(seconds: 2),
-                        ),
-                      ),
-                      child: Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          border: Border.all(color: const Color(0xFFE5E7EB)),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.notifications_outlined,
-                          size: 20,
-                          color: Color(0xFF6B7280),
-                        ),
-                      ),
-                    ),
-                    Positioned(
-                      top: 6,
-                      right: 8,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFDC2626),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
               ],
             ),

@@ -3,6 +3,8 @@ import 'package:edveo/features/courses/data/providers/student_courses_providers.
 import 'package:edveo/features/student/courses/presentation/widgets/course_list_card.dart';
 import 'package:edveo/features/student/courses/presentation/widgets/courses_top_bar.dart';
 import 'package:edveo/features/student/courses/presentation/widgets/filter_chip_row.dart';
+import 'package:edveo/core/widgets/workspace_widgets.dart';
+import 'package:edveo/features/workspace/presentation/discovery_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -13,13 +15,13 @@ class StudentCoursesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     // Counts always reflect ALL courses — not just the active filter subset.
     final allCoursesAsync = ref.watch(studentAllCoursesProvider);
-    final coursesAsync    = ref.watch(studentCoursesProvider);
-    final filter          = ref.watch(studentCoursesFilterProvider);
+    final coursesAsync = ref.watch(studentCoursesProvider);
+    final filter = ref.watch(studentCoursesFilterProvider);
 
     final counts = _computeCounts(allCoursesAsync);
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: const Color(0xFFF7F7FA),
       body: SafeArea(
         child: Column(
           children: [
@@ -36,22 +38,36 @@ class StudentCoursesScreen extends ConsumerWidget {
                 error: (_, __) => _CoursesErrorState(
                   onRetry: () => ref.invalidate(studentAllCoursesProvider),
                 ),
-                data: (courses) => courses.isEmpty
-                    ? _CoursesEmptyState(filter: filter)
-                    : RefreshIndicator(
-                        color: const Color(0xFF059669),
-                        onRefresh: () =>
-                            ref.refresh(studentAllCoursesProvider.future),
-                        child: ListView.separated(
-                          padding:
-                              const EdgeInsets.fromLTRB(20, 12, 20, 24),
+                data: (courses) => RefreshIndicator(
+                  color: const Color(0xFF6154D9),
+                  onRefresh: () =>
+                      ref.refresh(studentAllCoursesProvider.future),
+                  // Empty or not, pulling down fetches again: a new enrolment shows up.
+                  child: courses.isEmpty
+                      ? LayoutBuilder(
+                          builder: (context, box) => ListView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            children: [
+                              ConstrainedBox(
+                                constraints: BoxConstraints(minHeight: box.maxHeight),
+                                child: _CoursesEmptyState(
+                                  filter: filter,
+                                  total: counts['all']!,
+                                ),
+                              ),
+                            ],
+                          ),
+                        )
+                      : ListView.separated(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
                           itemCount: courses.length,
                           separatorBuilder: (_, __) =>
-                              const SizedBox(height: 10),
+                              const SizedBox(height: 20),
                           itemBuilder: (_, i) =>
                               CourseListCard(course: courses[i]),
                         ),
-                      ),
+                ),
               ),
             ),
           ],
@@ -62,13 +78,14 @@ class StudentCoursesScreen extends ConsumerWidget {
 
   // Single pass — avoids two separate .where().length traversals.
   Map<String, int> _computeCounts(
-      AsyncValue<List<StudentCourseModel>> allCoursesAsync) {
+    AsyncValue<List<StudentCourseModel>> allCoursesAsync,
+  ) {
     final data = allCoursesAsync.valueOrNull;
     if (data == null) {
       return {'all': 0, 'in_progress': 0, 'completed': 0};
     }
     int inProgress = 0;
-    int completed  = 0;
+    int completed = 0;
     for (final c in data) {
       if (c.isCompleted) {
         completed++;
@@ -77,9 +94,9 @@ class StudentCoursesScreen extends ConsumerWidget {
       }
     }
     return {
-      'all':         data.length,
+      'all': data.length,
       'in_progress': inProgress,
-      'completed':   completed,
+      'completed': completed,
     };
   }
 }
@@ -95,7 +112,7 @@ class _CoursesSkeletonLoader extends StatelessWidget {
       physics: const NeverScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
       itemCount: 4,
-      separatorBuilder: (_, __) => const SizedBox(height: 10),
+      separatorBuilder: (_, __) => const SizedBox(height: 20),
       itemBuilder: (_, __) => const _SkeletonCard(),
     );
   }
@@ -170,15 +187,20 @@ class _SkeletonCard extends StatelessWidget {
 class _CoursesEmptyState extends StatelessWidget {
   final String filter;
 
-  const _CoursesEmptyState({required this.filter});
+  /// All the student's courses, whatever the filter.
+  final int total;
+
+  const _CoursesEmptyState({required this.filter, required this.total});
 
   @override
   Widget build(BuildContext context) {
-    final subtitle = switch (filter) {
-      'completed'   => 'Complete a course to see it here.',
-      'in_progress' => 'All your courses are completed!',
-      _             => 'Your enrolled courses will appear here.',
-    };
+    final (title, subtitle) = total == 0
+        ? ('No courses yet', 'Courses you join will appear here.')
+        : switch (filter) {
+            'completed' => ('No completed courses yet', 'Finish a course to see it here.'),
+            'in_progress' => ('Nothing in progress', 'All your courses are completed!'),
+            _ => ('No courses yet', 'Courses you join will appear here.'),
+          };
 
     return Center(
       child: Padding(
@@ -192,9 +214,9 @@ class _CoursesEmptyState extends StatelessWidget {
               color: Color(0xFFD1D5DB),
             ),
             const SizedBox(height: 12),
-            const Text(
-              'No courses yet',
-              style: TextStyle(
+            Text(
+              title,
+              style: const TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w700,
                 color: Color(0xFF374151),
@@ -203,12 +225,18 @@ class _CoursesEmptyState extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               subtitle,
-              style: const TextStyle(
-                fontSize: 13,
-                color: Color(0xFF9CA3AF),
-              ),
+              style: const TextStyle(fontSize: 13, color: Color(0xFF686978)),
               textAlign: TextAlign.center,
             ),
+            if (total == 0) ...[
+              const SizedBox(height: 18),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: const Color(0xFF6154D9)),
+                onPressed: () => pushWorkspace(context, const DiscoveryScreen()),
+                icon: const Icon(Icons.explore_outlined),
+                label: const Text('Explore courses'),
+              ),
+            ],
           ],
         ),
       ),
@@ -255,7 +283,9 @@ class _CoursesErrorState extends StatelessWidget {
                   borderRadius: BorderRadius.circular(10),
                 ),
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 24, vertical: 12),
+                  horizontal: 24,
+                  vertical: 12,
+                ),
               ),
               child: const Text('Retry'),
             ),

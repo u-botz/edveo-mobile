@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'course_manage_provider.dart';
 
 class AddVideoLessonBottomSheet extends ConsumerStatefulWidget {
@@ -35,7 +34,7 @@ class _AddVideoLessonBottomSheetState extends ConsumerState<AddVideoLessonBottom
   }
 
   TextStyle _pjs({double size = 13, FontWeight weight = FontWeight.w400, Color color = const Color(0xFF111827)}) =>
-      GoogleFonts.plusJakartaSans(fontSize: size, fontWeight: weight, color: color);
+      TextStyle(fontFamily: 'EdveoSans', fontSize: size, fontWeight: weight, color: color);
 
   Future<void> _submit() async {
     setState(() => _urlError = null);
@@ -126,7 +125,7 @@ class _AddVideoLessonBottomSheetState extends ConsumerState<AddVideoLessonBottom
               child: ElevatedButton(
                 onPressed: _loading ? null : _submit,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF1D4ED8),
+                  backgroundColor: const Color(0xFF6154D9),
                   foregroundColor: Colors.white,
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),

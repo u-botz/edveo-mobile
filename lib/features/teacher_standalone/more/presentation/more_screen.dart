@@ -1,28 +1,22 @@
+import 'package:edveo/core/links.dart';
 import 'package:edveo/features/auth/data/models/me_model.dart';
-import 'package:edveo/features/teacher_standalone/more/presentation/file_manager_screen.dart';
-import 'package:edveo/features/teacher_standalone/more/quizzes/presentation/quiz_list_screen.dart';
 import 'package:edveo/core/storage/token_storage.dart';
 import 'package:edveo/features/auth/data/auth_repository.dart';
+import 'package:edveo/features/auth/presentation/delete_account_screen.dart';
 import 'package:edveo/features/auth/presentation/me_providers.dart';
-import 'package:edveo/features/teacher_standalone/more/data/models/more_summary_model.dart';
 import 'package:edveo/features/teacher_standalone/more/presentation/change_password_screen.dart';
 import 'package:edveo/features/teacher_standalone/more/presentation/notification_preferences_screen.dart';
-import 'package:edveo/features/teacher_standalone/more/presentation/placeholder_route_screen.dart';
 import 'package:edveo/features/teacher_standalone/more/presentation/providers/more_providers.dart';
-import 'package:edveo/features/teacher_standalone/more/presentation/utils/more_formatters.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 // ── Tokens ────────────────────────────────────────────────────────────────────
 class _C {
-  static const primary = Color(0xFF1D4ED8);
-  static const primarySoft = Color(0x141D4ED8);
-  static const green = Color(0xFF059669);
-  static const greenText = Color(0xFF047857);
+  static const primary = Color(0xFF6154D9);
+  static const primarySoft = Color(0x146154D9);
   static const red = Color(0xFFDC2626);
   static const bg = Color(0xFFF9FAFB);
   static const surf = Color(0xFFFFFFFF);
@@ -36,10 +30,6 @@ class _C {
   static const proIconBg = Color(0xFFEDE9FE);
   static const proFg = Color(0xFF6D28D9);
 
-  static const tileBlue = (Color(0xFFDBEAFE), Color(0xFF1D4ED8));
-  static const tilePurple = (Color(0xFFEDE9FE), Color(0xFF7C3AED));
-  static const tileGreen = (Color(0xFFD1FAE5), Color(0xFF059669));
-  static const tileAmber = (Color(0xFFFEF3C7), Color(0xFFD97706));
   static const tileNeutral = (Color(0xFFF3F4F6), Color(0xFF111827));
 }
 
@@ -49,7 +39,7 @@ TextStyle _pjs({
   Color color = _C.text,
   double ls = 0,
 }) =>
-    GoogleFonts.plusJakartaSans(
+    TextStyle(fontFamily: 'EdveoSans',
       fontSize: size,
       fontWeight: weight,
       color: color,
@@ -117,12 +107,18 @@ class _StandaloneMoreScreenState extends ConsumerState<StandaloneMoreScreen> {
           child: CustomScrollView(
             physics: const BouncingScrollPhysics(),
             slivers: [
+              // Opened from the More tab: it needs its own way back.
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
-                  child: Text(
-                    'More',
-                    style: _pjs(size: 22, weight: FontWeight.w800, ls: -0.4),
+                  padding: const EdgeInsets.fromLTRB(6, 6, 18, 12),
+                  child: Row(
+                    children: [
+                      const BackButton(),
+                      Text(
+                        'Account & settings',
+                        style: _pjs(size: 20, weight: FontWeight.w800, ls: -0.4),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -133,128 +129,18 @@ class _StandaloneMoreScreenState extends ConsumerState<StandaloneMoreScreen> {
                   planLoading: isLoadingSummary,
                 ),
               ),
-              const SliverToBoxAdapter(child: SizedBox(height: 16)),
-              const SliverToBoxAdapter(child: _SectionLabel('STORAGE')),
-              SliverToBoxAdapter(
-                child: _CardGroup(
-                  children: [
-                    _MoreRow(
-                      icon: Icons.folder_rounded,
-                      label: 'File Manager',
-                      tileColors: _C.tileBlue,
-                      isLast: true,
-                      onTap: () => _push(const FileManagerScreen()),
-                    ),
-                  ],
-                ),
-              ),
-              const SliverToBoxAdapter(child: SizedBox(height: 16)),
-              const SliverToBoxAdapter(child: _SectionLabel('CREATE')),
-              SliverToBoxAdapter(
-                child: _CardGroup(
-                  children: [
-                    _MoreRow(
-                      icon: Icons.smart_toy_rounded,
-                      label: 'AI Agent',
-                      tileColors: _C.tileAmber,
-                      onTap: () => _push(
-                        const PlaceholderRouteScreen(title: 'AI Agent'),
-                      ),
-                      trailing: _badgeTrailing(
-                        isLoadingSummary,
-                        summary,
-                        (s) => '${s.aiCreditsRemaining} credits left',
-                      ),
-                    ),
-                    _MoreRow(
-                      icon: Icons.auto_awesome_rounded,
-                      label: 'Edveo Studio',
-                      tileColors: _C.tilePurple,
-                      onTap: () => _push(
-                        const PlaceholderRouteScreen(title: 'Edveo Studio'),
-                      ),
-                    ),
-                    _MoreRow(
-                      icon: Icons.article_rounded,
-                      label: 'Blog',
-                      tileColors: _C.tileBlue,
-                      onTap: () => context.push('/standalone/more/blog'),
-                      trailing: _badgeTrailing(
-                        isLoadingSummary,
-                        summary,
-                        (s) => '${s.blogPublishedCount} published',
-                      ),
-                    ),
-                    _MoreRow(
-                      icon: Icons.quiz_rounded,
-                      label: 'Quizzes',
-                      tileColors: _C.tilePurple,
-                      isLast: true,
-                      onTap: () => _push(const QuizListScreen()),
-                    ),
-                  ],
-                ),
-              ),
+              // Files, quizzes, marking and Student intelligence are on the More tab itself.
               if (summary?.showUpgradeBanner == true) ...[
                 const SliverToBoxAdapter(child: SizedBox(height: 16)),
                 SliverToBoxAdapter(
                   child: _UpgradeBanner(onTap: _openBilling),
                 ),
               ],
-              const SliverToBoxAdapter(child: SizedBox(height: 16)),
-              const SliverToBoxAdapter(child: _SectionLabel('BUSINESS')),
-              SliverToBoxAdapter(
-                child: _CardGroup(
-                  children: [
-                    _MoreRow(
-                      icon: Icons.payments_rounded,
-                      label: 'Earnings',
-                      tileColors: _C.tileGreen,
-                      onTap: () => _push(
-                        const PlaceholderRouteScreen(title: 'Earnings'),
-                      ),
-                      trailing: _earningsTrailing(isLoadingSummary, summary),
-                    ),
-                    _MoreRow(
-                      icon: Icons.local_offer_rounded,
-                      label: 'Discount Codes & Coupons',
-                      tileColors: _C.tileBlue,
-                      onTap: () => _push(
-                        const PlaceholderRouteScreen(
-                          title: 'Discount Codes & Coupons',
-                        ),
-                      ),
-                    ),
-                    _MoreRow(
-                      icon: Icons.video_camera_front_rounded,
-                      label: '1-on-1 Meetings',
-                      tileColors: _C.tileBlue,
-                      isLast: true,
-                      onTap: () => _push(
-                        const PlaceholderRouteScreen(title: '1-on-1 Meetings'),
-                      ),
-                      trailing: _badgeTrailing(
-                        isLoadingSummary,
-                        summary,
-                        (s) => '${s.meetingsBookedToday} booked today',
-                      ),
-                    ),
-                  ],
-                ),
-              ),
               const SliverToBoxAdapter(child: SizedBox(height: 24)),
               const SliverToBoxAdapter(child: _SectionLabel('SETTINGS')),
               SliverToBoxAdapter(
                 child: _CardGroup(
                   children: [
-                    _MoreRow(
-                      icon: Icons.person_rounded,
-                      label: 'Profile',
-                      tileColors: _C.tileNeutral,
-                      onTap: () => _push(
-                        const PlaceholderRouteScreen(title: 'Profile'),
-                      ),
-                    ),
                     _MoreRow(
                       icon: Icons.lock_rounded,
                       label: 'Password',
@@ -265,10 +151,28 @@ class _StandaloneMoreScreenState extends ConsumerState<StandaloneMoreScreen> {
                       icon: Icons.notifications_rounded,
                       label: 'Notifications',
                       tileColors: _C.tileNeutral,
-                      isLast: true,
                       onTap: () => _push(
                         const NotificationPreferencesScreen(),
                       ),
+                    ),
+                    _MoreRow(
+                      icon: Icons.person_remove_rounded,
+                      label: 'Delete account',
+                      tileColors: _C.tileNeutral,
+                      onTap: () => _push(const DeleteAccountScreen()),
+                    ),
+                    _MoreRow(
+                      icon: Icons.privacy_tip_rounded,
+                      label: 'Privacy policy',
+                      tileColors: _C.tileNeutral,
+                      onTap: () => openExternal(context, privacyPolicyUrl),
+                    ),
+                    _MoreRow(
+                      icon: Icons.description_rounded,
+                      label: 'Terms of service',
+                      tileColors: _C.tileNeutral,
+                      isLast: true,
+                      onTap: () => openExternal(context, termsUrl),
                     ),
                   ],
                 ),
@@ -318,32 +222,6 @@ class _StandaloneMoreScreenState extends ConsumerState<StandaloneMoreScreen> {
   }
 }
 
-Widget _earningsTrailing(bool loading, MoreSummaryModel? summary) {
-  if (loading) return const _BadgeSkeleton(width: 100);
-  final text = summary == null
-      ? '—'
-      : formatMonthlyEarnings(summary.monthlyEarningsCents);
-  return Text(
-    text,
-    style: _pjs(size: 11.5, weight: FontWeight.w800, color: _C.green),
-  );
-}
-
-Widget? _badgeTrailing(
-  bool loading,
-  MoreSummaryModel? summary,
-  String Function(MoreSummaryModel) formatter,
-) {
-  if (loading) return const _BadgeSkeleton();
-  if (summary == null) {
-    return Text('—', style: _pjs(size: 11.5, weight: FontWeight.w700));
-  }
-  return Text(
-    formatter(summary),
-    style: _pjs(size: 11.5, weight: FontWeight.w700, color: _C.greenText),
-  );
-}
-
 // ── Profile header ────────────────────────────────────────────────────────────
 
 class _IdentityHeader extends StatelessWidget {
@@ -381,7 +259,7 @@ class _IdentityHeader extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Color(0x331D4ED8),
+                  color: Color(0x336154D9),
                   blurRadius: 14,
                   offset: Offset(0, 6),
                 ),
@@ -491,7 +369,6 @@ class _MoreRow extends StatelessWidget {
   final String label;
   final (Color, Color)? tileColors;
   final bool isLast;
-  final Widget? trailing;
   final VoidCallback? onTap;
 
   const _MoreRow({
@@ -499,7 +376,6 @@ class _MoreRow extends StatelessWidget {
     required this.label,
     this.tileColors,
     this.isLast = false,
-    this.trailing,
     this.onTap,
   });
 
@@ -536,10 +412,6 @@ class _MoreRow extends StatelessWidget {
                 style: _pjs(size: 14, weight: FontWeight.w600, ls: -0.1),
               ),
             ),
-            if (trailing != null) ...[
-              const SizedBox(width: 8),
-              trailing!,
-            ],
             const SizedBox(width: 12),
             const Icon(Icons.chevron_right_rounded, size: 18, color: Color(0xFFC7CDD6)),
           ],

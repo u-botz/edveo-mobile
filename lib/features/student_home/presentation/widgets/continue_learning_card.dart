@@ -1,130 +1,84 @@
 import 'package:edveo/features/student_home/data/models/continue_learning_item_model.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/widgets/course_cover.dart';
+import '../../../../core/widgets/workspace_widgets.dart';
 
 class ContinueLearningCard extends StatelessWidget {
-  final ContinueLearningItemModel item;
-
   const ContinueLearningCard({super.key, required this.item});
-
-  // Deterministic color accent per course
-  static const _courseColors = [
-    Color(0xFF6366F1), // indigo
-    Color(0xFF10B981), // emerald
-    Color(0xFFF59E0B), // amber
-    Color(0xFFEF4444), // red
-  ];
-
-  Color get _accentColor => _courseColors[item.courseId % _courseColors.length];
-
+  final ContinueLearningItemModel item;
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 168,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Thumbnail or color swatch
-          _buildThumbnail(),
-
-          Padding(
-            padding: const EdgeInsets.fromLTRB(10, 8, 10, 10),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.title,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF111827),
-                    height: 1.3,
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+  Widget build(BuildContext context) => SizedBox(
+    width: 260,
+    child: WorkspaceCard(
+      padding: EdgeInsets.zero,
+      child: InkWell(
+        onTap: () => context.push('/student/courses/${item.courseId}'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            CourseCover(url: item.thumbnailUrl, aspectRatio: 2.15),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      'Progress',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: Color(0xFF6B7280),
-                        fontWeight: FontWeight.w500,
+                    Text(
+                      item.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                        height: 1.3,
+                        letterSpacing: -.2,
                       ),
                     ),
+                    const Spacer(),
                     Text(
-                      '${item.progressPercent}%',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: _accentColor,
-                        fontWeight: FontWeight.w700,
+                      '${item.lessonsCompleted} of ${item.lessonsTotal} lessons complete',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF686978),
                       ),
+                    ),
+                    const SizedBox(height: 8),
+                    LinearProgressIndicator(
+                      value: (item.progressPercent / 100).clamp(0, 1),
+                      minHeight: 4,
+                      color: workspaceBlue,
+                      backgroundColor: const Color(0xFFEDEBF6),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                    const SizedBox(height: 14),
+                    const Row(
+                      children: [
+                        Icon(
+                          Icons.play_circle_fill_rounded,
+                          color: workspaceBlue,
+                          size: 22,
+                        ),
+                        SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Continue learning',
+                            style: TextStyle(
+                              fontSize: 13,
+                              color: workspaceBlue,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-                const SizedBox(height: 4),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
-                  child: LinearProgressIndicator(
-                    value: item.progressPercent / 100,
-                    backgroundColor: const Color(0xFFE5E7EB),
-                    color: _accentColor,
-                    minHeight: 5,
-                  ),
-                ),
-              ],
+              ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildThumbnail() {
-    if (item.thumbnailUrl != null && item.thumbnailUrl!.isNotEmpty) {
-      return SizedBox(
-        height: 88,
-        width: double.infinity,
-        child: Image.network(
-          item.thumbnailUrl!,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _colorSwatch(),
-          loadingBuilder: (_, child, progress) =>
-              progress == null ? child : _greyPlaceholder(),
-        ),
-      );
-    }
-    return _colorSwatch();
-  }
-
-  Widget _colorSwatch() {
-    return Container(
-      height: 88,
-      width: double.infinity,
-      color: _accentColor.withValues(alpha: 0.15),
-      child: Center(
-        child: Icon(
-          Icons.play_circle_outline_rounded,
-          color: _accentColor,
-          size: 32,
+          ],
         ),
       ),
-    );
-  }
-
-  Widget _greyPlaceholder() {
-    return Container(
-      height: 88,
-      width: double.infinity,
-      color: const Color(0xFFF3F4F6),
-    );
-  }
+    ),
+  );
 }
