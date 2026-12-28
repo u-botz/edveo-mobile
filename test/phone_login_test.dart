@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:edveo/core/api/api_client.dart';
 import 'package:edveo/features/auth/data/auth_repository.dart';
 import 'package:edveo/features/auth/data/branding_repository.dart';
+import 'package:edveo/features/auth/presentation/captcha_screen.dart';
 import 'package:edveo/features/auth/presentation/login_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -56,6 +57,8 @@ void main() {
         overrides: [
           authRepositoryProvider.overrideWithValue(AuthRepository(client)),
           brandingRepositoryProvider.overrideWithValue(_NoBranding()),
+          // A build with the sign-up check must not ask for it at sign-in.
+          captchaSolverProvider.overrideWithValue((_) async => fail('check shown at sign-in')),
         ],
         child: const MaterialApp(home: LoginScreen(tenantSlug: 'bright')),
       ),

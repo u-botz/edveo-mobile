@@ -243,7 +243,9 @@ class _EducatorOnboardingScreenState
                           ),
                           const SizedBox(height: 28),
                           if (_page == 0) ...[
-                            if (_challenge == null)
+                            if (_challenge == null) ...[
+                              const Text('We’ll send a code to this number.'),
+                              const SizedBox(height: 12),
                               TextField(
                                 key: const ValueKey('educator-phone'),
                                 controller: _phone,
@@ -256,8 +258,8 @@ class _EducatorOnboardingScreenState
                                 decoration: workspaceInput(
                                   'Mobile number',
                                 ).copyWith(prefixText: '+91  '),
-                              )
-                            else ...[
+                              ),
+                            ] else ...[
                               Text('Enter the 6-digit code sent to +91 $_sentTo.'),
                               const SizedBox(height: 12),
                               TextField(

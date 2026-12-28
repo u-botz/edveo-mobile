@@ -194,7 +194,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             controller: _code,
             keyboardType: TextInputType.number,
             maxLength: 6,
-            decoration: workspaceInput('6-digit code', helper: 'Sent by SMS to your number'),
+            decoration: workspaceInput('6-digit code', helper: 'Sent to your number'),
             onChanged: (_) => setState(() {}),
           ),
         if (_sms == null)
@@ -202,7 +202,7 @@ class _DeleteAccountScreenState extends ConsumerState<DeleteAccountScreen> {
             alignment: Alignment.centerRight,
             child: TextButton(
               onPressed: _busy ? null : _sendCode,
-              child: const Text('No password? Get an SMS code'),
+              child: const Text('No password? Get a code'),
             ),
           ),
         Align(

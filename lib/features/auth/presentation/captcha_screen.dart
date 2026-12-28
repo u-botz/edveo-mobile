@@ -13,10 +13,19 @@ const _hostUrl = String.fromEnvironment(
   defaultValue: 'https://edveo.live/',
 );
 
-/// The human check the server asks for before the first SMS, or null when the build has no key.
+/// The human check before educator sign-up's first SMS, or null when the build has no key.
 final captchaSolverProvider = Provider<Future<String?> Function(BuildContext)?>(
   (ref) => _siteKey.isEmpty ? null : _solve,
 );
+
+/// The same check before academy sign-in. Off unless the server has the shared captcha secret:
+/// without it the server ignores the answer.
+final signInCaptchaSolverProvider =
+    Provider<Future<String?> Function(BuildContext)?>(
+      (ref) => const bool.fromEnvironment('EDVEO_HCAPTCHA_SIGN_IN')
+          ? ref.watch(captchaSolverProvider)
+          : null,
+    );
 
 /// Returns the hCaptcha token, or null if the person goes back.
 Future<String?> _solve(BuildContext context) =>

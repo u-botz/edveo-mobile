@@ -124,7 +124,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
       return;
     }
     String? captcha;
-    final solve = ref.read(captchaSolverProvider);
+    final solve = ref.read(signInCaptchaSolverProvider);
     if (!resend && solve != null) {
       captcha = await solve(context);
       if (captcha == null || !mounted) return;
@@ -266,7 +266,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       ),
                     ),
                     const SizedBox(height: 32),
-                    if (_challenge == null)
+                    if (_challenge == null) ...[
+                      const Text('We’ll send a code to this number.'),
+                      const SizedBox(height: 12),
                       TextField(
                         key: const Key('phone-number'),
                         controller: _numberController,
@@ -279,8 +281,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         decoration: workspaceInput(
                           'Mobile number',
                         ).copyWith(prefixText: '+91  '),
-                      )
-                    else ...[
+                      ),
+                    ] else ...[
                       Text('Enter the 6-digit code sent to +91 $_phone.'),
                       const SizedBox(height: 12),
                       TextField(
@@ -342,7 +344,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       // The server never says a number is unknown: do not leave them waiting.
                       const Text(
                         'No code? Your academy may not have this number, or may not '
-                        'have SMS sign-in switched on. Ask your academy.',
+                        'have code sign-in switched on. Ask your academy.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 13,
